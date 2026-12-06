@@ -1,0 +1,310 @@
+{
+  "$schema": "./corpus.schema.json",
+  "version": 1,
+  "cases": [
+    {
+      "id": "hdfc-upi-debit-001",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-S",
+      "receivedAt": "2026-11-28T19:42:10+05:30",
+      "body": "Sent Rs.250.00\nFrom HDFC Bank A/C *4821\nTo CHAI POINT\nOn 28/11/26\nRef 633212345678\nNot You?\nCall 1800-000-0000",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "debit",
+        "amountPaise": 25000,
+        "bank": "HDFC",
+        "acctSuffix": "4821",
+        "occurredOn": "2026-11-28",
+        "channel": "upi",
+        "counterparty": "CHAI POINT",
+        "reference": "633212345678",
+        "balancePaise": null
+      },
+      "tags": ["upi", "p2m", "multi-line"]
+    },
+    {
+      "id": "hdfc-upi-rent-002",
+      "origin": "synthetic",
+      "sender": "JM-HDFCBK-S",
+      "receivedAt": "2026-12-01T09:05:44+05:30",
+      "body": "Sent Rs.24,000.00\nFrom HDFC Bank A/C *4821\nTo PERSON A\nOn 01/12/26\nRef 633300011122\nNot You?\nCall 1800-000-0000",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "debit",
+        "amountPaise": 2400000,
+        "bank": "HDFC",
+        "acctSuffix": "4821",
+        "occurredOn": "2026-12-01",
+        "channel": "upi",
+        "counterparty": "PERSON A",
+        "reference": "633300011122"
+      },
+      "tags": ["upi", "p2p", "rent", "date-trap"],
+      "notes": "01/12/26 is 1 Dec, never 12 Jan. Operator prefix differs from case 001 (JM- vs VM-): match the header core."
+    },
+    {
+      "id": "icici-upi-debit-003",
+      "origin": "synthetic",
+      "sender": "AX-ICICIT-S",
+      "receivedAt": "2026-12-02T13:31:09+05:30",
+      "body": "ICICI Bank Acct XX482 debited for Rs 349.00 on 02-Dec-26; SWIGGY credited. UPI:633398765432. Call 1800-000-0000 for dispute. SMS BLOCK 482 to 9000000000.",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "debit",
+        "amountPaise": 34900,
+        "bank": "ICICI",
+        "acctSuffix": "482",
+        "occurredOn": "2026-12-02",
+        "channel": "upi",
+        "counterparty": "SWIGGY",
+        "reference": "633398765432"
+      },
+      "tags": ["upi", "p2m", "three-digit-suffix"],
+      "notes": "Only 3 account digits; resolves to an Account whose acctSuffix ends in 482. 'credited' here names the payee, not a credit to you."
+    },
+    {
+      "id": "sbi-upi-credit-004",
+      "origin": "synthetic",
+      "sender": null,
+      "receivedAt": "2026-12-03T20:14:00+05:30",
+      "body": "Dear SBI User, your A/c X7310-credited by Rs.500 on 03Dec26 transfer from PERSON B Ref No 633411112222 -SBI",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "credit",
+        "amountPaise": 50000,
+        "bank": "SBI",
+        "acctSuffix": "7310",
+        "occurredOn": "2026-12-03",
+        "counterparty": "PERSON B",
+        "reference": "633411112222"
+      },
+      "tags": ["upi", "credit", "no-sender", "no-decimals"],
+      "notes": "No sender (iOS Shortcut path): the bank comes from the '-SBI' body signature. channel is left out, so it isn't checked."
+    },
+    {
+      "id": "hdfc-card-spend-005",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-S",
+      "receivedAt": "2026-12-04T10:13:02+05:30",
+      "body": "Rs.2,000.00 spent on HDFC Bank Card x9034 at AMAZON on 2026-12-04:10:12:45. Avl Lmt: Rs.1,48,000.00. Not you? Call 1800-000-0000",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "debit",
+        "amountPaise": 200000,
+        "bank": "HDFC",
+        "acctSuffix": "9034",
+        "occurredOn": "2026-12-04",
+        "occurredTime": "10:12",
+        "channel": "card",
+        "counterparty": "AMAZON",
+        "balancePaise": null
+      },
+      "tags": ["card", "online", "credit-card", "limit-not-balance"],
+      "notes": "Avl Lmt is available credit, not a balance: balancePaise must stay empty."
+    },
+    {
+      "id": "axis-salary-credit-006",
+      "origin": "synthetic",
+      "sender": "VK-AXISBK-S",
+      "receivedAt": "2026-11-30T18:02:30+05:30",
+      "body": "INR 60,000.00 credited to A/c no. XX5521 on 30-11-26 at 18:02:11 IST. Info- NEFT/AXOB12345678/ACME PAYROLL SALARY NOV. Avl Bal- INR 1,02,345.67 - Axis Bank",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "credit",
+        "amountPaise": 6000000,
+        "bank": "AXIS",
+        "acctSuffix": "5521",
+        "occurredOn": "2026-11-30",
+        "occurredTime": "18:02",
+        "channel": "bankTransfer",
+        "counterparty": "ACME PAYROLL SALARY NOV",
+        "reference": "AXOB12345678",
+        "balancePaise": 10234567,
+        "hint": "salary"
+      },
+      "tags": ["neft", "salary", "lakh-grouping", "balance"]
+    },
+    {
+      "id": "kotak-nach-emi-007",
+      "origin": "synthetic",
+      "sender": "BZ-KOTAKB-S",
+      "receivedAt": "2026-12-05T07:01:15+05:30",
+      "body": "Rs.5,000.00 debited from Kotak Bank A/c X2290 on 05-12-2026 towards NACH-ACH-DR SAMPLE FINANCE LTD EMI. Avl Bal: Rs.18,230.10",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "debit",
+        "amountPaise": 500000,
+        "bank": "KOTAK",
+        "acctSuffix": "2290",
+        "occurredOn": "2026-12-05",
+        "channel": "autoDebit",
+        "counterparty": "SAMPLE FINANCE LTD",
+        "balancePaise": 1823010,
+        "hint": "emi"
+      },
+      "tags": ["nach", "emi", "auto-debit", "date-trap", "four-digit-year"],
+      "notes": "The lender's name, not the product, identifies the EMI: use it as the RecurringItem matchPattern."
+    },
+    {
+      "id": "hdfc-atm-008",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-S",
+      "receivedAt": "2026-12-06T13:20:40+05:30",
+      "body": "Rs.2000 withdrawn at ATM S1ANBG12 from A/c XX4821 on 06-12-26 13:20. Avl Bal Rs.40,120.55. Not you? Call 1800-000-0000 -HDFC Bank",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "debit",
+        "amountPaise": 200000,
+        "bank": "HDFC",
+        "acctSuffix": "4821",
+        "occurredOn": "2026-12-06",
+        "occurredTime": "13:20",
+        "channel": "atm",
+        "counterparty": null,
+        "balancePaise": 4012055
+      },
+      "tags": ["atm", "no-decimals", "no-comma", "balance"],
+      "notes": "The ATM id is not a counterparty."
+    },
+    {
+      "id": "sbi-reversal-009",
+      "origin": "synthetic",
+      "sender": "AD-SBIUPI-S",
+      "receivedAt": "2026-12-07T11:45:00+05:30",
+      "body": "Dear Customer, Rs.349.5 reversed to your A/c X7310 on 07Dec26 for UPI txn Ref 633455556666. -SBI",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "credit",
+        "amountPaise": 34950,
+        "bank": "SBI",
+        "acctSuffix": "7310",
+        "occurredOn": "2026-12-07",
+        "channel": "upi",
+        "reference": "633455556666",
+        "hint": "reversal"
+      },
+      "tags": ["upi", "reversal", "one-decimal"],
+      "notes": "One decimal digit: 349.5 is 34950 paise, not 3495."
+    },
+    {
+      "id": "hdfc-cardbill-debit-010",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-S",
+      "receivedAt": "2026-12-08T21:10:05+05:30",
+      "body": "Rs.12,000.00 debited from A/c XX4821 on 08-12-26 towards payment of HDFC Bank Credit Card XX9034. Ref 4455667788. -HDFC Bank",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "debit",
+        "amountPaise": 1200000,
+        "bank": "HDFC",
+        "acctSuffix": "4821",
+        "occurredOn": "2026-12-08",
+        "reference": "4455667788",
+        "hint": "cardBillPayment"
+      },
+      "tags": ["card-bill", "transfer"],
+      "notes": "Bank leg of a card-bill payment. Pairs with case 011 as a transfer, never an expense. The account is the bank's XX4821, not the card's XX9034."
+    },
+    {
+      "id": "hdfc-cardbill-credit-011",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-S",
+      "receivedAt": "2026-12-08T21:12:30+05:30",
+      "body": "Payment of Rs.12,000.00 received towards your HDFC Bank Credit Card XX9034 on 08-12-26. -HDFC Bank",
+      "expect": {
+        "outcome": "transaction",
+        "direction": "credit",
+        "amountPaise": 1200000,
+        "bank": "HDFC",
+        "acctSuffix": "9034",
+        "occurredOn": "2026-12-08",
+        "hint": "cardBillPayment"
+      },
+      "tags": ["card-bill", "transfer", "credit-card"],
+      "notes": "Card leg of the payment in case 010."
+    },
+    {
+      "id": "hdfc-balance-012",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-S",
+      "receivedAt": "2026-12-07T09:00:12+05:30",
+      "body": "Avl bal in A/c XX4821 is Rs.40,120.55 as on 07-12-26 09:00. -HDFC Bank",
+      "expect": {
+        "outcome": "balance",
+        "bank": "HDFC",
+        "acctSuffix": "4821",
+        "balancePaise": 4012055
+      },
+      "tags": ["balance-only", "non-transaction"]
+    },
+    {
+      "id": "neg-otp-amount-013",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-T",
+      "receivedAt": "2026-12-09T16:20:00+05:30",
+      "body": "000000 is the OTP for txn of INR 2,499.00 at AMAZON on HDFC Bank card ending 9034. Valid for 5 mins. Do not share OTP with anyone. -HDFC Bank",
+      "expect": {
+        "outcome": "ignore",
+        "reason": "OTP that names an amount and a merchant"
+      },
+      "tags": ["otp", "negative"],
+      "notes": "The most dangerous negative: it looks like a card spend. OTP digits redacted to 000000."
+    },
+    {
+      "id": "hdfc-bill-due-014",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-S",
+      "receivedAt": "2026-12-10T10:00:00+05:30",
+      "body": "HDFC Bank Credit Card XX9034 statement: Total due Rs.12,000.00, Min due Rs.600.00, due by 18-12-26. -HDFC Bank",
+      "expect": {
+        "outcome": "billDue",
+        "bank": "HDFC",
+        "acctSuffix": "9034",
+        "amountPaise": 1200000,
+        "minDuePaise": 60000,
+        "dueOn": "2026-12-18"
+      },
+      "tags": ["bill-due", "non-transaction"]
+    },
+    {
+      "id": "hdfc-mandate-notice-015",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-S",
+      "receivedAt": "2026-12-09T09:30:00+05:30",
+      "body": "Your UPI AutoPay mandate for Rs.649.00 to NETFLIX will be debited on 10-12-26 from A/c XX4821. -HDFC Bank",
+      "expect": {
+        "outcome": "mandateNotice",
+        "bank": "HDFC",
+        "amountPaise": 64900,
+        "counterparty": "NETFLIX",
+        "dueOn": "2026-12-10"
+      },
+      "tags": ["mandate", "non-transaction"],
+      "notes": "A promise of a debit, not a debit. The actual debit SMS arrives later."
+    },
+    {
+      "id": "neg-failed-016",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-S",
+      "receivedAt": "2026-12-11T19:05:00+05:30",
+      "body": "Txn of Rs.1,299.00 at FLIPKART on HDFC Bank Card x9034 declined: insufficient limit. -HDFC Bank",
+      "expect": {
+        "outcome": "failed",
+        "reason": "Declined; no money moved"
+      },
+      "tags": ["failed", "negative"]
+    },
+    {
+      "id": "neg-promo-017",
+      "origin": "synthetic",
+      "sender": "VM-HDFCBK-P",
+      "receivedAt": "2026-12-12T12:00:00+05:30",
+      "body": "Get ₹500 cashback on your next 3 UPI payments of Rs.100 or more! T&C apply. -HDFC Bank",
+      "expect": {
+        "outcome": "ignore",
+        "reason": "Promotional sender (-P) with rupee amounts"
+      },
+      "tags": ["promo", "negative"]
+    }
+  ]
+}

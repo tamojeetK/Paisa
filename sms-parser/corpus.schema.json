@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "corpus.schema.json",
+  "title": "Paisa SMS parser test corpus",
+  "description": "One file per bank or card issuer, plus negatives.json. Amounts are integer paise; dates are YYYY-MM-DD in IST. Keys present in expect are asserted exactly (null = must be absent); keys left out are not checked.",
+  "type": "object",
+  "required": ["version", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "paise": { "type": "integer", "minimum": 0 },
+    "localDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+    },
+    "case": {
+      "type": "object",
+      "required": ["id", "origin", "sender", "receivedAt", "body", "expect"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "Unique, kebab-case: bank-kind-nnn"
+        },
+        "origin": {
+          "enum": ["redacted", "synthetic"],
+          "description": "redacted = your real SMS after redaction; synthetic = a format example"
+        },
+        "sender": {
+          "type": ["string", "null"],
+          "description": "Header as received, e.g. VM-HDFCBK-S. null = no sender (iOS Shortcut path)"
+        },
+        "receivedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?\\+05:30$",
+          "description": "ISO 8601 in IST"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact text after redaction; line breaks as \\n"
+        },
+        "expect": { "$ref": "#/$defs/expect" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "expect": {
+      "type": "object",
+      "required": ["outcome"],
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "enum": ["transaction", "balance", "billDue", "mandateNotice", "failed", "ignore"]
+        },
+        "direction": { "enum": ["debit", "credit"] },
+        "amountPaise": { "$ref": "#/$defs/paise" },
+        "bank": { "type": "string", "pattern": "^[A-Z0-9]+$" },
+        "acctSuffix": { "type": ["string", "null"], "pattern": "^\\d{3,6}$" },
+        "occurredOn": { "$ref": "#/$defs/localDate" },
+        "occurredTime": {
+          "type": ["string", "null"],
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "channel": {
+          "enum": ["upi", "card", "bankTransfer", "atm", "autoDebit", "other", null]
+        },
+        "counterparty": { "type": ["string", "null"] },
+        "reference": { "type": ["string", "null"] },
+        "balancePaise": { "type": ["integer", "null"] },
+        "hint": {
+          "enum": ["reversal", "refund", "cardBillPayment", "salary", "emi", "interest", null]
+        },
+        "dueOn": { "$ref": "#/$defs/localDate" },
+        "minDuePaise": { "type": ["integer", "null"], "minimum": 0 },
+        "reason": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "outcome": { "const": "transaction" } } },
+          "then": { "required": ["direction", "amountPaise", "bank", "acctSuffix", "occurredOn"] }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "balance" } } },
+          "then": { "required": ["bank", "acctSuffix", "balancePaise"] }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "billDue" } } },
+          "then": { "required": ["bank", "amountPaise", "dueOn"] }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "mandateNotice" } } },
+          "then": { "required": ["amountPaise", "dueOn"] }
+        },
+        {
+          "if": { "properties": { "outcome": { "enum": ["failed", "ignore"] } } },
+          "then": { "propertyNames": { "enum": ["outcome", "reason"] } }
+        }
+      ]
+    }
+  }
+}
