@@ -22,7 +22,7 @@ Once installed it opens full screen like an app and works offline. Your data sta
   - red, "Running low": under 60%, or "Over plan" once spending passes the month's limit
 
   ![Green, amber and red](docs/screens/status-colours.png)
-- **Plan**: salary, bills and EMIs, savings (locked, never counted as spendable), and a limit for each category. A checklist tracks what has been set aside.
+- **Plan**: salary, bills and EMIs, savings (locked, never counted as spendable), and an optional limit for each category. With no limits, everything the salary leaves after bills and savings is the month's spending money. With limits, spending is capped by them and the rest is a buffer. A checklist tracks what has been set aside. Amounts save as you type.
 - **Can I buy this?** gives a verdict for a need or a wish, shows on a calendar how many days of spending the purchase eats, and lets you park a wish for later.
 - **Log a spend**: a keypad entry that also works with a physical keyboard.
 - **A new month** copies the plan, resets the ticks, drops finished EMIs and carries parked wishes.
@@ -46,6 +46,7 @@ Once installed it opens full screen like an app and works offline. Your data sta
 | `tests/test_logic.mjs` | 68 checks of the logic: money parsing and formatting, IST dates, totals, status, verdicts, month rollover. |
 | `tests/browser_check.py` | Clicks through every screen at 320, 360, 390, 414 and 1280 px wide; fails on page errors or sideways overflow. |
 | `tests/status_check.py` | Renders the green, amber, red and over states. |
+| `tests/iphone_plan_check.py` | On an emulated iPhone (WebKit), types a whole plan into a fresh install, tapping buttons mid-typing the way people do, and checks every amount is kept and Home shows what is left. |
 | `tests/pwa_check.py` | Serves the app the way GitHub Pages does and checks that Chrome finds it installable, that a spend survives an offline reload, and that it opens with no network. |
 | `tests/mockdb.js` | A stand-in for the cloud storage API, so the tests run in a plain browser. |
 | `sms-parser/` | Synthetic bank SMS cases and the JSON schema they follow. |
@@ -61,6 +62,8 @@ playwright install chromium        # or set CHROME_PATH to an installed Chrome
 python tests/browser_check.py
 python tests/status_check.py
 python tests/pwa_check.py
+playwright install webkit
+python tests/iphone_plan_check.py
 ```
 
 The browser tests freeze the clock at 06 Dec 2026, 8 pm IST, because the fixtures are for December 2026. Screenshots go to `tests/shots/`, which git ignores.

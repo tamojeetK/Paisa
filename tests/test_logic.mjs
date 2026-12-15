@@ -118,5 +118,27 @@ eq(stat(0, '2026-12-02', { salaryPaise: 3250000 }), ['low', null], 'salary only 
 const rv = L.review(m5);
 eq(rv.rows.find(r => r.name === 'Food').diff, -1000000, 'review shows Food 10,000 over');
 
+// no category limits: salary minus bills and savings is the month's spending money
+const simple = (extra = {}) => L.normalize({
+  month: '2026-12', salaryPaise: 5000000,
+  commitments: [{ id: 'rent', name: 'Rent', amountPaise: 2350000 }, { id: 'e1', name: 'EMI one', amountPaise: 450000 }, { id: 'e2', name: 'EMI two', amountPaise: 150000 }],
+  savings: { amountPaise: 1000000 },
+  categories: [{ id: 'food', name: 'Food', limitPaise: 0 }, { id: 'travel', name: 'Travel', limitPaise: 0 }],
+  ...extra,
+}, '2026-12');
+let s1 = L.totals(simple(), '2026-12-16');
+eq([s1.auto, s1.P, s1.flexCap, s1.B, s1.left], [true, 1050000, 1050000, 0, 1050000], '50,000 salary less 29,500 bills and 10,000 savings leaves 10,500 to spend, no buffer');
+eq([s1.daysLeft, s1.perDay, s1.status], [16, 65600, 'ok'], 'from 16 Dec: ₹656 a day, on track');
+eq(L.verdict(simple(), '2026-12-16', { amountPaise: 200000, categoryId: 'food', kind: 'wish' }).line, 'It fits, with ₹8,500 left for the month.', 'one pot: a ₹2,000 wish fits');
+eq(L.verdict(simple(), '2026-12-16', { amountPaise: 1200000, categoryId: 'food', kind: 'wish' }).key, 'wait', 'one pot: a ₹12,000 wish waits');
+eq(L.verdict(simple(), '2026-12-16', { amountPaise: 1200000, categoryId: 'food', kind: 'need' }).key, 'savings', 'one pot: a ₹12,000 need would touch savings');
+s1 = L.totals(simple({ spends: [{ id: 'x', date: '2026-12-16', amountPaise: 700000, categoryId: 'food', kind: 'need' }] }), '2026-12-16');
+eq([s1.left, s1.status], [350000, 'tight'], 'spending 7,000 of 10,500 by day 16: ₹218 a day against ₹338 planned is getting tight');
+s1 = L.totals(simple({ salaryPaise: 3000000 }), '2026-12-16');
+eq([s1.P, s1.B, s1.status], [0, -950000, 'over'], 'salary below bills and savings: nothing to spend, 9,500 short');
+s1 = L.totals(simple({ salaryPaise: null }), '2026-12-16');
+eq([s1.auto, s1.P, s1.status], [false, 0, 'none'], 'no salary and no limits: nothing planned yet');
+eq(L.checklist(simple(), L.totals(simple(), '2026-12-16')).find(i => i.key === 'buffer').sub, 'Set category limits to keep one', 'checklist says how to get a buffer');
+
 console.log(`${n - fails}/${n} checks passed`);
 process.exit(fails ? 1 : 0);

@@ -422,7 +422,7 @@ dialog .err{border-color:#f2c5c1;background:#fff1f0;color:var(--deep)}
       <section class="card savecard" aria-labelledby="svTitle">
         <h3 id="svTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>Savings, locked</h3>
         <p class="sub">Never used for spending, for any reason. Can I buy this? never offers it.</p>
-        <div class="frow"><label class="lf"><span>Save each month</span><span class="money"><i>₹</i><input id="pSave" inputmode="decimal"></span></label><button type="button" class="tog" id="pSaveDone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Transferred</button></div>
+        <div class="frow"><label class="lf"><span>Save each month</span><span class="money"><i>₹</i><input id="pSave" inputmode="decimal" placeholder="0"></span></label><button type="button" class="tog" id="pSaveDone" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Transferred</button></div>
       </section>
       <section class="card list" aria-labelledby="ownTitle">
         <div class="chead"><h3 id="ownTitle">Your own expenses</h3><span id="ownTotal"></span></div>
@@ -610,8 +610,11 @@ const L = (() => {
     const F = sum(m.categories, c => c.limitPaise);
     const I = m.salaryPaise;
     const known = I != null;
-    const B = known ? I - C - S - F : null;                 // buffer; negative = plan exceeds salary
-    const flexCap = known ? Math.min(F, I - C - S) : F;     // own-expense money that is actually funded
+    // No category limits yet: what the salary leaves after bills and savings is the month's spending money, with no buffer.
+    const auto = known && F === 0;
+    const P = auto ? Math.max(0, I - C - S) : F;            // planned spending on your own expenses
+    const B = known ? (auto ? Math.min(0, I - C - S) : I - C - S - F) : null;   // buffer; negative = plan exceeds salary
+    const flexCap = known ? Math.min(P, I - C - S) : F;     // own-expense money that is actually funded
     const E = sum(m.spends, s => s.amountPaise);
     const wishes = sum(m.spends.filter(s => s.kind === 'wish'), s => s.amountPaise);
     const bufCap = known ? Math.max(0, B) : 0;
@@ -624,18 +627,18 @@ const L = (() => {
     const left = flexCap - E;
     const room = Math.max(0, left);
     const perDay = daysLeft > 0 ? Math.floor(room / daysLeft / 100) * 100 : 0;
-    const usedPct = F > 0 ? E / F : E > 0 ? 1 : 0;
+    const usedPct = P > 0 ? E / P : E > 0 ? 1 : 0;
     const timePct = day / days;
     const pace = E > flexCap ? 'over' : usedPct > timePct + 0.1 ? 'fast' : 'ok';
     // The crunch: what is left per day against what the plan allows per day.
     // ok from 85% of the planned daily amount, tight from 60%, low below that, over once past the plan.
     const planDaily = flexCap > 0 ? flexCap / days : 0;
     const dayRatio = daysLeft > 0 && planDaily > 0 ? room / daysLeft / planDaily : null;
-    const status = !F && !E ? 'none'
+    const status = !F && !auto && !E ? 'none'
       : left < 0 ? 'over'
       : dayRatio == null ? (room > 0 || daysLeft === 0 ? 'ok' : 'low')
       : dayRatio >= 0.85 ? 'ok' : dayRatio >= 0.6 ? 'tight' : 'low';
-    return { C, S, F, I, known, B, flexCap, E, needs: E - wishes, wishes, bufCap, over, bufferUsed, savingsHit, overPlan: Math.max(0, E - F), days, day, daysLeft, left, room, perDay, usedPct, timePct, pace, planDaily, dayRatio, status };
+    return { C, S, F, P, auto, I, known, B, flexCap, E, needs: E - wishes, wishes, bufCap, over, bufferUsed, savingsHit, overPlan: Math.max(0, E - P), days, day, daysLeft, left, room, perDay, usedPct, timePct, pace, planDaily, dayRatio, status };
   }
 
   // Can I buy this? Needs may borrow from other categories and the buffer; wishes may not touch the buffer; nothing is offered from savings.
@@ -654,11 +657,12 @@ const L = (() => {
     const fromBuffer = t.known ? Math.min(spill, bufLeft) : 0;
     const fromSavings = t.known ? Math.max(0, spill - bufLeft) : 0;
     const base = { A, cat, catLeft, monthLeft, bufLeft, perDay: t.perDay, perDayAfter, fromBuffer, fromSavings, next, known: t.known, savings: t.S };
-    const n = cat.name;
+    const n = cat.name, oneLimit = t.F === 0;   // no category limits: the month's money is one pot
     if (A <= monthLeft) {
-      if (A <= catLeft) {
-        const tight = t.daysLeft > 1 && perDayAfter < 0.5 * t.F / t.days;
-        return { ...base, key: 'fits', level: 'go', title: 'Go ahead', line: tight ? `It fits ${n}, but leaves about ${inr(perDayAfter, 'whole')} a day for the ${t.daysLeft} days left.` : `It fits your ${n} budget, with ${inr(catLeft - A)} to spare.` };
+      if (oneLimit || A <= catLeft) {
+        const tight = t.daysLeft > 1 && perDayAfter < 0.5 * t.P / t.days;
+        const fits = oneLimit ? `It fits, with ${inr(monthLeft - A)} left for the month.` : `It fits your ${n} budget, with ${inr(catLeft - A)} to spare.`;
+        return { ...base, key: 'fits', level: 'go', title: 'Go ahead', line: tight ? `It fits${oneLimit ? '' : ' ' + n}, but leaves about ${inr(perDayAfter, 'whole')} a day for the ${t.daysLeft} days left.` : fits };
       }
       const short = A - Math.max(0, catLeft);
       if (wish) return { ...base, key: 'borrow-wish', level: 'care', title: 'Think twice', line: catLeft > 0 ? `${n} has ${inr(catLeft)} left, so ${inr(short)} would come out of your other categories.` : `${n} has nothing left, so all of it would come out of your other categories.` };
@@ -676,7 +680,7 @@ const L = (() => {
     if (m.savings.amountPaise > 0) items.push({ key: 'savings', label: `${inr(m.savings.amountPaise)} transferred to savings`, done: m.savings.transferred });
     items.push({ key: 'tracked', label: 'Monthly expenses tracked', done: m.tracked });
     if (t.known && t.B > 0) items.push({ key: 'buffer', label: `${inr(t.B)} buffer preserved`, done: t.bufferUsed === 0, auto: true, sub: t.bufferUsed ? `${inr(t.bufferUsed)} used so far` : 'Ticks itself while you stay within plan' });
-    else items.push({ key: 'buffer', label: 'Buffer preserved', done: false, auto: true, sub: t.known ? 'Your plan leaves no buffer' : 'Add your salary to work it out' });
+    else items.push({ key: 'buffer', label: 'Buffer preserved', done: false, auto: true, sub: !t.known ? 'Add your salary to work it out' : t.auto ? 'Set category limits to keep one' : 'Your plan leaves no buffer' });
     items.push({ key: 'reviewed', label: 'Month-end spending reviewed', done: m.reviewed });
     return items;
   }
@@ -875,6 +879,8 @@ function openView(v, opener) {
 function closeView() {
   const top = S.stack.pop();
   if (!top) return;
+  const a = document.activeElement;
+  if (a && a !== document.body && $('#v-' + top.v).contains(a)) a.blur();
   syncViews();
   const o = top.opener;
   if (o && o.isConnected && !o.closest('[hidden]') && !o.closest('[inert]')) { try { o.focus({ preventScroll: true }); } catch (e) {} }
@@ -921,7 +927,7 @@ function renderHome(t) {
     : t.daysLeft > 1 ? `${L.inr(t.perDay, 'whole')} a day till ${L.fmtDate(lastDay(m.month)).slice(0, 6)}`
     : t.daysLeft === 1 ? 'All of it is for today, the last day.' : 'This month is over.';
   $('#heroSub').textContent = sub;
-  const chipText = mood === 'none' ? 'Add your limits in Plan' : mood === 'over' ? 'Over plan' : mood === 'low' ? 'Running low' : mood === 'tight' ? 'Getting tight' : t.E ? 'On track' : 'Nothing spent yet';
+  const chipText = mood === 'none' ? 'Add your salary or limits in Plan' : mood === 'over' ? 'Over plan' : mood === 'low' ? 'Running low' : mood === 'tight' ? 'Getting tight' : t.E ? 'On track' : 'Nothing spent yet';
   $('#heroChip span').textContent = chipText;
   let lights = '';
   for (let d = 1; d <= t.days; d++) lights += d < t.day ? '<i class="p"></i>' : d === t.day ? '<i class="t"></i>' : '<i></i>';
@@ -940,9 +946,9 @@ function renderHome(t) {
 }
 
 function paceText(t) {
-  if (!t.F) return 'Add limits in Plan to see how your spending is pacing.';
-  if (t.left < 0) return `You're ${L.inr(-t.left, 'whole')} past what you set for your own expenses.`;
-  const exp = Math.round(t.F * t.day / t.days / 100) * 100, planned = Math.floor(t.F / t.days / 100) * 100;
+  if (!t.P) return t.known ? 'Bills and savings take your whole salary this month, so nothing is planned for spending.' : 'Add your salary or category limits in Plan to see how your spending is pacing.';
+  if (t.left < 0) return `You're ${L.inr(-t.left, 'whole')} past what you planned to spend this month.`;
+  const exp = Math.round(t.P * t.day / t.days / 100) * 100, planned = Math.floor(t.P / t.days / 100) * 100;
   const mark = `The orange mark is where your plan expected you by today: ${L.inr(exp, 'whole')}.`;
   if (t.E > exp) return `${mark} You're ${L.inr(t.E - exp, 'whole')} past it, so your daily amount fell from ${L.inr(planned, 'whole')} to ${L.inr(t.perDay, 'whole')}.`;
   return `${mark} You're ${L.inr(exp - t.E, 'whole')} under it, with ${L.inr(t.perDay, 'whole')} a day to spend.`;
@@ -951,9 +957,9 @@ const spendRow = s => `<li><button type="button" class="srow" data-spend="${esc(
 function renderSpends(t) {
   const m = S.m;
   $('#spSub').textContent = t.daysLeft > 0 ? `${L.monthWord(m.month)}, day ${t.day} of ${t.days}` : L.monthName(m.month);
-  const pct = t.F ? Math.min(100, t.E / t.F * 100) : t.E ? 100 : 0;
-  $('#spendSum').innerHTML = `<p class="bigline"><b>${L.inr(t.E)}</b><span>spent of ${L.inr(t.F)}</span></p>`
-    + `<div class="pbar" role="img" aria-label="${esc(`${L.inr(t.E)} of ${L.inr(t.F)} spent`)}"><i class="${t.status === 'over' || t.status === 'low' ? 'hot' : t.status === 'tight' ? 'tight' : ''}" style="width:${pct.toFixed(1)}%"></i>${t.F ? `<b style="left:${(t.day / t.days * 100).toFixed(1)}%"></b>` : ''}</div>`
+  const pct = t.P ? Math.min(100, t.E / t.P * 100) : t.E ? 100 : 0;
+  $('#spendSum').innerHTML = `<p class="bigline"><b>${L.inr(t.E)}</b><span>spent of ${L.inr(t.P)}</span></p>`
+    + `<div class="pbar" role="img" aria-label="${esc(`${L.inr(t.E)} of ${L.inr(t.P)} spent`)}"><i class="${t.status === 'over' || t.status === 'low' ? 'hot' : t.status === 'tight' ? 'tight' : ''}" style="width:${pct.toFixed(1)}%"></i>${t.P ? `<b style="left:${(t.day / t.days * 100).toFixed(1)}%"></b>` : ''}</div>`
     + `<p class="expl">${esc(paceText(t))}</p>`
     + `<div class="nw2"><p><small>Needs</small><b>${L.inr(t.needs)}</b></p><p><small>Wishes</small><b>${L.inr(t.wishes)}</b></p></div>`;
   const by = L.spentByCat(m);
@@ -987,29 +993,32 @@ function untilOptions(sel) {
   for (let k = 0; k < 60; k++) { const mo = L.addMonths(S.month, k); h += `<option value="${mo}"${mo === sel ? ' selected' : ''}>To ${L.monShort(mo)}</option>`; }
   return h;
 }
-const commitRow = c => `<div class="cm" data-cid="${esc(c.id)}"><button type="button" class="tick" data-f="done" aria-pressed="${c.done}" aria-label="${esc(c.name)} set aside">${IC.check}</button><input aria-label="Bill name" data-f="name" maxlength="40" value="${esc(c.name)}"><span class="money"><i>₹</i><input aria-label="Amount for ${esc(c.name)}" data-f="amount" inputmode="decimal" value="${L.plain(c.amountPaise)}"></span><span class="line"><select aria-label="When ${esc(c.name)} ends" data-f="until">${untilOptions(c.untilMonth)}</select><button type="button" class="icon" data-f="remove" aria-label="Remove ${esc(c.name)}">${IC.trash}</button></span></div>`;
+const amountText = p => p ? L.plain(p) : '';
+const commitRow = c => `<div class="cm" data-cid="${esc(c.id)}"><button type="button" class="tick" data-f="done" aria-pressed="${c.done}" aria-label="${esc(c.name)} set aside">${IC.check}</button><input aria-label="Bill name" data-f="name" maxlength="40" value="${esc(c.name)}"><span class="money"><i>₹</i><input aria-label="Amount for ${esc(c.name)}" data-f="amount" inputmode="decimal" placeholder="0" value="${amountText(c.amountPaise)}"></span><span class="line"><select aria-label="When ${esc(c.name)} ends" data-f="until">${untilOptions(c.untilMonth)}</select><button type="button" class="icon" data-f="remove" aria-label="Remove ${esc(c.name)}">${IC.trash}</button></span></div>`;
 const catRow = c => c.id === 'other'
-  ? `<div class="ca" data-catid="other"><span class="fixed">Other<small>Anything unplanned</small></span><span class="money"><i>₹</i><input aria-label="Monthly limit for Other" data-f="limit" inputmode="decimal" value="${L.plain(c.limitPaise)}"></span><span></span></div>`
-  : `<div class="ca" data-catid="${esc(c.id)}"><input aria-label="Category name" data-f="name" maxlength="30" value="${esc(c.name)}"><span class="money"><i>₹</i><input aria-label="Monthly limit for ${esc(c.name)}" data-f="limit" inputmode="decimal" value="${L.plain(c.limitPaise)}"></span><button type="button" class="icon" data-f="remove" aria-label="Remove ${esc(c.name)}">${IC.trash}</button></div>`;
+  ? `<div class="ca" data-catid="other"><span class="fixed">Other<small>Anything unplanned</small></span><span class="money"><i>₹</i><input aria-label="Monthly limit for Other" data-f="limit" inputmode="decimal" placeholder="0" value="${amountText(c.limitPaise)}"></span><span></span></div>`
+  : `<div class="ca" data-catid="${esc(c.id)}"><input aria-label="Category name" data-f="name" maxlength="30" value="${esc(c.name)}"><span class="money"><i>₹</i><input aria-label="Monthly limit for ${esc(c.name)}" data-f="limit" inputmode="decimal" placeholder="0" value="${amountText(c.limitPaise)}"></span><button type="button" class="icon" data-f="remove" aria-label="Remove ${esc(c.name)}">${IC.trash}</button></div>`;
 
 function renderPlan(force, tt) {
   const m = S.m, root = $('#v-plan'), t = tt || L.totals(m, S.today);
-  const a = document.activeElement;
-  const editing = root.contains(a) && a.matches('input,select');
-  if (force || !editing) {
+  // The fields are rewritten only when the sheet is closed, rows change, or a caller forces it:
+  // what the person types updates the plan as they go, so rewriting would only fight them.
+  const rows = m.commitments.map(c => c.id).join() + '/' + m.categories.map(c => c.id).join();
+  if (force || !isOpen('plan') || root.dataset.rows !== rows) {
     $('#pSalary').value = m.salaryPaise == null ? '' : L.plain(m.salaryPaise);
-    $('#pSave').value = L.plain(m.savings.amountPaise);
+    $('#pSave').value = amountText(m.savings.amountPaise);
     $('#pCommit').innerHTML = m.commitments.map(commitRow).join('') || '<p class="empty">No bills yet.</p>';
     $('#pCats').innerHTML = m.categories.map(catRow).join('');
+    root.dataset.rows = rows;
   }
   $('#plTitle').textContent = `${L.monthWord(m.month)} plan`;
   $('#pSalRecv').setAttribute('aria-pressed', String(m.salaryReceived));
   $('#pSaveDone').setAttribute('aria-pressed', String(m.savings.transferred));
   root.querySelectorAll('[data-cid] [data-f=done]').forEach(b => { const c = m.commitments.find(x => x.id === b.closest('[data-cid]').dataset.cid); if (c) { b.setAttribute('aria-pressed', String(c.done)); b.setAttribute('aria-label', `${c.name} set aside`); } });
   $('#planIntro').hidden = m.categories.some(c => c.limitPaise > 0) || m.commitments.some(c => c.amountPaise > 0);
-  const planned = t.C + t.S + t.F;
+  const planned = t.C + t.S + t.P;
   $('#planBig').innerHTML = t.known ? `<b>${L.inr(t.I)}</b><span>salary</span>` : `<b>${L.inr(planned)}</b><span>planned</span>`;
-  const parts = [['k-bills', 'Bills and EMIs', t.C], ['k-save', 'Savings, locked', t.S], ['k-own', 'Your own expenses', t.F]];
+  const parts = [['k-bills', 'Bills and EMIs', t.C], ['k-save', 'Savings, locked', t.S], ['k-own', 'Your own expenses', t.P]];
   if (t.known && t.B > 0) parts.push(['k-buf', 'Buffer', t.B]);
   const whole = parts.reduce((s, p) => s + p[2], 0) || 1;
   $('#split').innerHTML = parts.filter(p => p[2] > 0).map(p => `<i class="${p[0]}" style="flex:${(p[2] / whole * 1000).toFixed(1)} 1 0"></i>`).join('');
@@ -1020,6 +1029,7 @@ function renderPlan(force, tt) {
     ? line('Planned', L.inr(planned)) + (t.B >= 0 ? line('Buffer', L.inr(t.B), 'sum') : line('Over salary by', L.inr(-t.B), 'sum neg'))
     : line('Salary', 'Not added');
   $('#pTotalsNote').textContent = !t.known ? 'Add your salary to see what is left over as a buffer.'
+    : t.auto && t.B === 0 ? 'With no category limits, everything left after bills and savings is yours to spend. Set limits below to keep a buffer.'
     : t.B >= 0 ? 'The buffer is what is left after your plan. Needs that cannot wait may use it; wishes may not.'
     : 'Your plan adds up to more than your salary. Trim a category or a bill.';
   $('#billsTotal').textContent = L.inr(t.C);
@@ -1208,7 +1218,7 @@ function toggleCheck(key) {
 function openReview(mon, rolled) {
   const r = L.review(mon), t = r.t, next = L.monthName(L.addMonths(mon.month, 1));
   const lines = [
-    `You spent ${L.inr(t.E)} of the ${L.inr(t.F)} planned for your own expenses: ${t.E > t.F ? L.inr(t.E - t.F) + ' over' : L.inr(t.F - t.E) + ' under'}.`,
+    `You spent ${L.inr(t.E)} of the ${L.inr(t.P)} planned for your own expenses: ${t.E > t.P ? L.inr(t.E - t.P) + ' over' : L.inr(t.P - t.E) + ' under'}.`,
     !t.known ? `Savings planned: ${L.inr(t.S)}.` : t.savingsHit ? `${L.inr(t.savingsHit)} came out of your ${L.inr(t.S)} savings.` : `Your ${L.inr(t.S)} savings stayed locked.`,
     t.known && t.bufCap > 0 ? (t.bufferUsed ? `You used ${L.inr(t.bufferUsed)} of your ${L.inr(t.bufCap)} buffer.` : `Your ${L.inr(t.bufCap)} buffer was preserved.`) : '',
     t.E ? `${L.inr(t.needs)} went on needs and ${L.inr(t.wishes)} on wishes.` : '',
@@ -1375,8 +1385,8 @@ $('#v-plan').addEventListener('change', e => {
     else { const p = L.parsePaise(v); if (p == null) { badAmount(el, m.salaryPaise == null ? '' : L.plain(m.salaryPaise)); return; } m.salaryPaise = p; el.value = L.plain(p); }
   } else if (el.id === 'pSave') {
     const p = L.parsePaise(el.value.trim() || '0');
-    if (p == null) { badAmount(el, L.plain(m.savings.amountPaise)); return; }
-    m.savings.amountPaise = p; el.value = L.plain(p);
+    if (p == null) { badAmount(el, amountText(m.savings.amountPaise)); return; }
+    m.savings.amountPaise = p; el.value = amountText(p);
   } else {
     const f = el.dataset.f, cr = el.closest('[data-cid]'), kr = el.closest('[data-catid]');
     const item = cr ? m.commitments.find(x => x.id === cr.dataset.cid) : kr ? m.categories.find(x => x.id === kr.dataset.catid) : null;
@@ -1386,9 +1396,29 @@ $('#v-plan').addEventListener('change', e => {
     else if (f === 'amount' || f === 'limit') {
       const key = f === 'amount' ? 'amountPaise' : 'limitPaise';
       const p = L.parsePaise(el.value.trim() || '0');
-      if (p == null) { badAmount(el, L.plain(item[key])); return; }
-      item[key] = p; el.value = L.plain(p);
+      if (p == null) { badAmount(el, amountText(item[key])); return; }
+      item[key] = p; el.value = amountText(p);
     }
+  }
+  save(); renderAll();
+});
+$('#v-plan').addEventListener('input', e => {
+  const el = e.target, m = S.m;
+  if (!m || el.tagName !== 'INPUT') return;
+  const v = el.value.trim();
+  if (el.id === 'pSalary') {
+    if (!v) m.salaryPaise = null;
+    else { const p = L.parsePaise(v); if (p == null) return; m.salaryPaise = p; }
+  } else if (el.id === 'pSave') {
+    const p = L.parsePaise(v || '0'); if (p == null) return;
+    m.savings.amountPaise = p;
+  } else {
+    const f = el.dataset.f, cr = el.closest('[data-cid]'), kr = el.closest('[data-catid]');
+    const item = cr ? m.commitments.find(x => x.id === cr.dataset.cid) : kr ? m.categories.find(x => x.id === kr.dataset.catid) : null;
+    if (!item) return;
+    if (f === 'name') { const n = v.slice(0, cr ? 40 : 30); if (!n) return; item.name = n; }
+    else if (f === 'amount' || f === 'limit') { const p = L.parsePaise(v || '0'); if (p == null) return; item[f === 'amount' ? 'amountPaise' : 'limitPaise'] = p; }
+    else return;
   }
   save(); renderAll();
 });
