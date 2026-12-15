@@ -2,10 +2,10 @@
 
 A private budget app for one person in India. Plan the month, log what you spend, and check "Can I buy this?" before buying anything. Money is in rupees with Indian digit grouping (₹1,23,456), dates are DD MMM YYYY, and the day is worked out in IST.
 
-**Use it:** https://tamojeetk.github.io/Paisa/
+**Use it on a phone:** open the app's Netlify link, then:
 
-- iPhone: open the link in Safari, tap Share, then Add to Home Screen.
-- Android: open the link in Chrome and install it from the menu.
+- iPhone: in Safari, tap Share, then Add to Home Screen.
+- Android: in Chrome, install it from the menu.
 
 Once installed it opens full screen like an app and works offline. Your data stays on that phone.
 
