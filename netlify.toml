@@ -1,3 +1,9 @@
 # Netlify serves the repository as it is: the app is index.html at the root, with no build step.
 [build]
   publish = "."
+
+# Serve the web app manifest with its proper type.
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
