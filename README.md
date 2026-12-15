@@ -41,6 +41,7 @@ Once installed it opens full screen like an app and works offline. Your data sta
 |---|---|
 | `index.html` | The whole app in one file. The money and date logic sits between `// <logic>` and `// </logic>` so tests can load it. |
 | `manifest.webmanifest`, `icons/` | Name, colours and icons for installing the app on a phone. |
+| `netlify.toml` | Tells Netlify to publish the repository as it is, with no build step. |
 | `sw.js` | Offline support: saves the app on the phone, opens the newest version when the network answers within 4 seconds, and the saved copy otherwise. |
 | `tests/test_logic.mjs` | 68 checks of the logic: money parsing and formatting, IST dates, totals, status, verdicts, month rollover. |
 | `tests/browser_check.py` | Clicks through every screen at 320, 360, 390, 414 and 1280 px wide; fails on page errors or sideways overflow. |
