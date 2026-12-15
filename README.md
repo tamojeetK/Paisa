@@ -2,6 +2,13 @@
 
 A private budget app for one person in India. Plan the month, log what you spend, and check "Can I buy this?" before buying anything. Money is in rupees with Indian digit grouping (₹1,23,456), dates are DD MMM YYYY, and the day is worked out in IST.
 
+**Use it:** https://tamojeetk.github.io/Paisa/
+
+- iPhone: open the link in Safari, tap Share, then Add to Home Screen.
+- Android: open the link in Chrome and install it from the menu.
+
+Once installed it opens full screen like an app and works offline. Your data stays on that phone.
+
 | Home | Where it went | Plan | Can I buy this? | Log a spend |
 |---|---|---|---|---|
 | ![Home](docs/screens/home.png) | ![Where it went](docs/screens/where-it-went.png) | ![Plan](docs/screens/plan.png) | ![Can I buy this?](docs/screens/can-i-buy.png) | ![Log a spend](docs/screens/log-a-spend.png) |
@@ -23,8 +30,8 @@ A private budget app for one person in India. Plan the month, log what you spend
 ## Data
 
 - With cloud storage available, each month is one private document per user at `data/users/<uid>/m-YYYY-MM`.
-- Without it, for example opened as a plain web page, the app falls back to `localStorage` in that browser only.
-- Plan → Backup and restore copies a month as text, or restores one from text.
+- Without it, for example opened as a plain web page or installed from the link above, the app keeps data in `localStorage` on that device only, and asks the browser to keep it.
+- Plan → Backup and restore copies a month as text, or restores one from text. Use it to move a month to another phone or browser.
 - Money is stored as whole paise (integers), never floating point.
 - Reading bank SMS is not built yet. `sms-parser/` holds a synthetic test corpus and its schema. The rule for the parser: read on the device, keep only the parsed fields, never store the message text.
 
@@ -33,9 +40,12 @@ A private budget app for one person in India. Plan the month, log what you spend
 | Path | What it is |
 |---|---|
 | `index.html` | The whole app in one file. The money and date logic sits between `// <logic>` and `// </logic>` so tests can load it. |
+| `manifest.webmanifest`, `icons/` | Name, colours and icons for installing the app on a phone. |
+| `sw.js` | Offline support: saves the app on the phone, opens the newest version when the network answers within 4 seconds, and the saved copy otherwise. |
 | `tests/test_logic.mjs` | 68 checks of the logic: money parsing and formatting, IST dates, totals, status, verdicts, month rollover. |
 | `tests/browser_check.py` | Clicks through every screen at 320, 360, 390, 414 and 1280 px wide; fails on page errors or sideways overflow. |
 | `tests/status_check.py` | Renders the green, amber, red and over states. |
+| `tests/pwa_check.py` | Serves the app the way GitHub Pages does and checks that Chrome finds it installable, that a spend survives an offline reload, and that it opens with no network. |
 | `tests/mockdb.js` | A stand-in for the cloud storage API, so the tests run in a plain browser. |
 | `sms-parser/` | Synthetic bank SMS cases and the JSON schema they follow. |
 | `docs/screens/` | Screenshots made by the browser tests. |
@@ -49,6 +59,7 @@ pip install playwright
 playwright install chromium        # or set CHROME_PATH to an installed Chrome
 python tests/browser_check.py
 python tests/status_check.py
+python tests/pwa_check.py
 ```
 
 The browser tests freeze the clock at 06 Dec 2026, 8 pm IST, because the fixtures are for December 2026. Screenshots go to `tests/shots/`, which git ignores.
