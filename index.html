@@ -751,7 +751,12 @@ async function start() {
 // Opened from its own web address (no host storage): work offline, and ask the browser to keep this device's data.
 function setUpOwnApp() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Check for a newer service worker on every open, so a new version takes over from the next one.
+    navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+    // The app opens from the copy saved on the phone; when a newer one has just been saved, offer it.
+    navigator.serviceWorker.addEventListener('message', e => {
+      if (e.data && e.data.type === 'updated') toast('Paisa was updated', () => location.reload(), 'Reload');
+    });
   }
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
 }
@@ -1192,10 +1197,11 @@ function deleteLog() {
 
 // ---------- actions ----------
 let toastT = null;
-function toast(msg, undo) {
+function toast(msg, undo, label = 'Undo') {
   const el = $('#toast');
   el.querySelector('span').textContent = msg;
   el.querySelector('button').hidden = !undo;
+  el.querySelector('button').textContent = label;
   S.undo = undo || null;
   el.classList.add('on');
   clearTimeout(toastT);

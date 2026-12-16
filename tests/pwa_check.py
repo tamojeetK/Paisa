@@ -48,7 +48,7 @@ with sync_playwright() as p:
     check('service worker active, scoped to /Paisa/', sw['active'] and sw['scope'] == URL, json.dumps(sw))
     pg.reload(wait_until='domcontentloaded'); pg.wait_for_timeout(1200)
     check('page controlled by the service worker', pg.evaluate('!!navigator.serviceWorker.controller'))
-    saved = pg.evaluate("""async () => { const c = await caches.open('paisa-v1'); return (await c.keys()).map(r => new URL(r.url).pathname); }""")
+    saved = pg.evaluate("""async () => { const k = (await caches.keys()).find(k => /^paisa-v\\d+$/.test(k)); const c = await caches.open(k); return (await c.keys()).map(r => new URL(r.url).pathname); }""")
     check('app files saved for offline', all(f'/Paisa/{f}' in saved for f in ['', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png']), json.dumps(saved))
 
     cdp = ctx.new_cdp_session(pg)

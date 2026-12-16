@@ -7,7 +7,7 @@ A private budget app for one person in India. Plan the month, log what you spend
 - iPhone: in Safari, tap Share, then Add to Home Screen.
 - Android: in Chrome, install it from the menu.
 
-Once installed it opens full screen like an app and works offline. Your data stays on that phone.
+Once installed it opens full screen like an app, opens instantly from the copy saved on the phone, and works offline. Your data stays on that phone. When a new version is published, Paisa offers to reload into it.
 
 | Home | Where it went | Plan | Can I buy this? | Log a spend |
 |---|---|---|---|---|
@@ -42,11 +42,12 @@ Once installed it opens full screen like an app and works offline. Your data sta
 | `index.html` | The whole app in one file. The money and date logic sits between `// <logic>` and `// </logic>` so tests can load it. |
 | `manifest.webmanifest`, `icons/` | Name, colours and icons for installing the app on a phone. |
 | `netlify.toml` | Tells Netlify to publish the repository as it is, with no build step. |
-| `sw.js` | Offline support: saves the app on the phone, opens the newest version when the network answers within 4 seconds, and the saved copy otherwise. |
+| `sw.js` | Offline support and instant opening: the app opens from the copy saved on the phone, fetches the newest version in the background, and offers Reload when one arrives. |
 | `tests/test_logic.mjs` | 68 checks of the logic: money parsing and formatting, IST dates, totals, status, verdicts, month rollover. |
 | `tests/browser_check.py` | Clicks through every screen at 320, 360, 390, 414 and 1280 px wide; fails on page errors or sideways overflow. |
 | `tests/status_check.py` | Renders the green, amber, red and over states. |
 | `tests/iphone_plan_check.py` | On an emulated iPhone (WebKit), types a whole plan into a fresh install, tapping buttons mid-typing the way people do, and checks every amount is kept and Home shows what is left. |
+| `tests/speed_check.py` | Holds every page request back 2.5 seconds, like a slow mobile network, and checks the installed app still reopens within a second; then checks a new version is offered and shows after Reload. |
 | `tests/pwa_check.py` | Serves the app the way GitHub Pages does and checks that Chrome finds it installable, that a spend survives an offline reload, and that it opens with no network. |
 | `tests/mockdb.js` | A stand-in for the cloud storage API, so the tests run in a plain browser. |
 | `sms-parser/` | Synthetic bank SMS cases and the JSON schema they follow. |
@@ -62,6 +63,7 @@ playwright install chromium        # or set CHROME_PATH to an installed Chrome
 python tests/browser_check.py
 python tests/status_check.py
 python tests/pwa_check.py
+python tests/speed_check.py
 playwright install webkit
 python tests/iphone_plan_check.py
 ```
